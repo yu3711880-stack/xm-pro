@@ -1,0 +1,74 @@
+#数据库配置
+spring:
+    datasource:
+      driver-class-name: com.mysql.cj.jdbc.Driver
+      # 冒号后面是本地开发默认值，换机器/上线时用环境变量覆盖即可，不用改代码
+      username: ${DB_USERNAME:root}
+      password: ${DB_PASSWORD:123456}
+      url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:xm-pro}
+    #上传大小限制。
+    #这里故意放宽到 10MB，让请求能进到 Controller，由 UploadValidator 在 5MB 处给出
+    #明确的中文提示；如果这里就卡在 5MB，超限时 Tomcat 会直接返回空的 413，前端看不到原因。
+    servlet:
+      multipart:
+        max-file-size: 10MB
+        max-request-size: 12MB
+    #Redis 配置
+    #注意 Spring Boot 3 的前缀是 spring.data.redis，不是 spring.redis
+    data:
+      redis:
+        host: ${REDIS_HOST:localhost}
+        port: ${REDIS_PORT:6379}
+        database: 0
+        timeout: 3000ms
+        lettuce:
+          pool:
+            max-active: 8
+            max-idle: 8
+            min-idle: 0
+
+
+#配置mybatis实体和xml映射
+mybatis:
+  #映射xml
+  mapper-locations: classpath*:mapper/*.xml
+  configuration:
+    #配置日志
+      log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+      map-underscore-to-camel-case: true
+#端口配置
+server:
+  port: 9090
+
+#JWT配置
+jwt:
+  #签名密钥，至少32个字符（HS256要求）。本地有默认值，上线务必用环境变量 JWT_SECRET 换掉
+  secret: ${JWT_SECRET:xm-pro-jwt-secret-key-please-change-in-production-2026}
+  #Token有效期，单位秒（86400 = 24小时）
+  expire: 86400
+
+#登录安全配置
+login:
+  #连续输错多少次锁定账号
+  max-fail: 5
+  #锁定时长（分钟）
+  lock-minutes: 15
+  #验证码有效期（分钟）
+  captcha-expire: 5
+
+#文章阅读量配置
+article:
+  #同一账号对同一篇文章的阅读去重窗口（分钟）
+  #10 = 同一个人 10 分钟内反复刷新同一篇只算 1 次；想本地连续测试数字变化，改成 0
+  pv-dedup-minutes: 10
+
+#跨域配置
+cors:
+  #允许跨域的前端来源，多个用逗号分隔（支持 http://localhost:* 这种通配）
+  #vite dev 默认 5173；部署后把这里换成真实域名，没在名单里的来源会被浏览器拦掉
+  allowed-origins: http://localhost:5173,http://127.0.0.1:5173,http://localhost:9090
+
+#文件配置
+file:
+  #图片访问地址前缀，换端口/域名时改这里（或设环境变量 FILE_BASE_URL）
+  base-url: ${FILE_BASE_URL:http://localhost:9090}

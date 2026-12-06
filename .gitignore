@@ -1,0 +1,41 @@
+# ---------- 后端 ----------
+target/
+*.class
+*.jar
+*.war
+!.mvn/wrapper/maven-wrapper.jar
+logs/
+*.log
+
+# ---------- 前端 ----------
+node_modules/
+dist/
+.vite/
+*.local
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---------- IDE / 编辑器 ----------
+.idea/
+*.iml
+.vscode/
+*.swp
+*~
+
+# ---------- 检测工具 ----------
+.workbuddy/
+
+# ---------- 系统 ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- 本地上传目录 ----------
+# 根目录下的 files 是早期测试遗留的杂图，运行时并不使用；
+# 真正生效的是 springboot_pro/files（文章封面，随仓库提交以保证演示数据能正常显示）
+/files/
+
+# ---------- 数据库备份 ----------
+# init.sql 是全量初始化脚本，备份文件只用于本地回滚，不入库
+springboot_pro/sql/backup_*.sql

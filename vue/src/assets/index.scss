@@ -1,0 +1,10 @@
+// 自定义主题色变量
+@forward "element-plus/theme-chalk/src/common/var.scss" with (
+  $colors: (
+    "primary": ("base": #0066bc),
+    "success": ("base": #46b61f),
+    "warning": ("base": #ff9900),
+    "danger": ("base": #ff0000),
+    "info": ("base": #7625d8),
+  )
+);

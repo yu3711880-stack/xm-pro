@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//MyBatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+
+<mapper namespace="com.it.mapper.ArticleMapper">
+
+
+    <select id="selectAll" resultType="com.it.entity.Article">
+        select * from `article`
+        <where>
+            <if test="title != null and title != ''">and title like concat('%',#{title},'%')</if>
+            <if test="status != null">and status = #{status}</if>
+            <if test="authorId != null">and author_id = #{authorId}</if>
+        </where>
+        order by id desc
+    </select>
+
+    <insert id="insert" parameterType="com.it.entity.Article">
+        insert into `article`(title, img, description, content, time, create_time, author_id, author_name, status, reason, review_time)
+        values(#{title}, #{img}, #{description}, #{content}, #{time}, #{createTime}, #{authorId}, #{authorName}, #{status}, #{reason}, #{reviewTime})
+    </insert>
+
+    <!-- 员工改稿：重新回到待审核；status in (0,2) 保证已通过的文章改不了 -->
+    <update id="updateMine" parameterType="com.it.entity.Article">
+        update `article`
+        set title=#{title},
+            img=#{img},
+            description=#{description},
+            content=#{content},
+            status=0,
+            reason=null,
+            review_time=null,
+            time=null
+        where id=#{id} and author_id=#{authorId} and status in (0, 2)
+    </update>
+
+    <update id="approve">
+        update `article`
+        set status=1, reason=null, review_time=#{reviewTime}, time=#{reviewTime}
+        where id=#{id}
+    </update>
+
+    <update id="reject">
+        update `article`
+        set status=2, reason=#{reason}, review_time=#{reviewTime}
+        where id=#{id}
+    </update>
+
+    <!-- 热榜回表：只取已发布的，不查 content 富文本 -->
+    <select id="selectApprovedByIds" resultType="com.it.entity.Article">
+        select id, title, img, description, time, author_id, author_name, status, pv
+        from `article`
+        where status = 1 and id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+</mapper>
