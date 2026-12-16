@@ -24,7 +24,14 @@
 
   <div class="card" style="margin-bottom: 5px">
     <el-table :data="data.tabledata" style="width: 100%" stripe>
-      <el-table-column label="标题" prop="title" min-width="180" show-overflow-tooltip/>
+      <el-table-column label="标题" min-width="200" show-overflow-tooltip>
+        <template #default="scope">
+          <span>{{ scope.row.title }}</span>
+          <el-tooltip v-if="scope.row.riskTip" :content="scope.row.riskTip" placement="top">
+            <el-tag type="danger" effect="light" size="small" style="margin-left:6px">风险</el-tag>
+          </el-tooltip>
+        </template>
+      </el-table-column>
       <el-table-column label="封面" width="70">
         <template #default="scope">
           <el-image v-if="scope.row.img" :src="scope.row.img" :preview-src-list="[scope.row.img]" preview-teleported  style="display: block;width:40px;height:30px"></el-image>

@@ -95,7 +95,9 @@ public class ArticlePvService {
     }
 
     /**
-     * 本周热榜：取 ZSet 分数最高的 N 篇，再回表一次拿到标题等信息。
+     * 本周热榜：取 ZSet 里本周被读过的文章，回表拿到标题等信息后按规则排序再截断。
+     * 排序规则：本周阅读次数降序 → 历史总阅读量降序 → 发布时间降序 → id 升序兜底。
+     * 取的是整个 ZSet（只含本周有阅读的文章，规模可控），避免只取前 N 名时截断到同分边界漏掉本该上榜的文章。
      * 返回的是 LinkedHashMap 列表（和 /overview 的风格保持一致，前端拿来直接渲染）。
      */
     public List<Map<String, Object>> hot(int limit) {
@@ -105,12 +107,11 @@ public class ArticlePvService {
         }
         try {
             Set<ZSetOperations.TypedTuple<String>> tuples =
-                    redis.opsForZSet().reverseRangeWithScores(weekKey(), 0, limit - 1L);
+                    redis.opsForZSet().reverseRangeWithScores(weekKey(), 0, -1);
             if (tuples == null || tuples.isEmpty()) {
                 return result;
             }
 
-            // 先按分数顺序抽出 id（顺序必须保留，不然榜单就乱了）
             List<Integer> ids = new ArrayList<>();
             Map<Integer, Long> weekPv = new HashMap<>();
             for (ZSetOperations.TypedTuple<String> tuple : tuples) {
@@ -131,11 +132,48 @@ public class ArticlePvService {
                 byId.put(article.getId(), article);
             }
 
-            int rank = 0;
+            List<Article> candidates = new ArrayList<>();
             for (Integer id : ids) {
                 Article article = byId.get(id);
-                if (article == null) {
-                    continue;
+                if (article != null) {
+                    candidates.add(article);
+                }
+            }
+
+            candidates.sort((a, b) -> {
+                // 1. 本周阅读次数降序
+                int cmp = Long.compare(weekPv.getOrDefault(b.getId(), 0L), weekPv.getOrDefault(a.getId(), 0L));
+                if (cmp != 0) {
+                    return cmp;
+                }
+                // 2. 历史总阅读量降序
+                long pvA = a.getPv() == null ? 0L : a.getPv();
+                long pvB = b.getPv() == null ? 0L : b.getPv();
+                cmp = Long.compare(pvB, pvA);
+                if (cmp != 0) {
+                    return cmp;
+                }
+                // 3. 发布时间降序，新文章优先（没有发布时间的排后面）
+                if (a.getTime() != null && b.getTime() != null) {
+                    cmp = b.getTime().compareTo(a.getTime());
+                } else if (a.getTime() != null) {
+                    cmp = -1;
+                } else if (b.getTime() != null) {
+                    cmp = 1;
+                } else {
+                    cmp = 0;
+                }
+                if (cmp != 0) {
+                    return cmp;
+                }
+                // 4. id 升序兜底，保证结果完全确定
+                return Integer.compare(a.getId(), b.getId());
+            });
+
+            int rank = 0;
+            for (Article article : candidates) {
+                if (rank >= limit) {
+                    break;
                 }
                 Map<String, Object> item = new LinkedHashMap<>();
                 item.put("rank", ++rank);
@@ -145,7 +183,7 @@ public class ArticlePvService {
                 item.put("description", article.getDescription());
                 item.put("authorName", article.getAuthorName());
                 item.put("time", article.getTime() == null ? "" : article.getTime().format(TIME_FMT));
-                item.put("weekPv", weekPv.getOrDefault(id, 0L));
+                item.put("weekPv", weekPv.getOrDefault(article.getId(), 0L));
                 item.put("pv", article.getPv() == null ? 0L : article.getPv());
                 result.add(item);
             }

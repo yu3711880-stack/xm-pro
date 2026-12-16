@@ -74,28 +74,57 @@ const refreshCaptcha = () =>{
 
 onMounted(() => refreshCaptcha())
 
-const login =() =>{
-  formRef.value.validate((valid) =>{
-    if(valid){
-      request.post('/login',data.form).then(res =>{
-        if(res.code ==="200"){ //登陆成功
-          // 存 Token 和用户信息，后续每个请求都会带上 Token
-          localStorage.setItem('xm-pro-token',res.data.token)
-          localStorage.setItem('xm-pro-user',JSON.stringify(res.data.user))
-          ElMessage.success('登录成功')
-          // 被守卫拦下来的，登录后送回原来要去的页面；正常登录就去首页
-          const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/manage/home'
-          setTimeout(()=>{
-            router.push(redirect)
-          },500)
+const login = () =>{
+  formRef.value.validate(async (valid) =>{
+    if(!valid) return
 
-        }
-        else{
-          ElMessage.error(res.msg)
-          // 验证码是一次性的，不管失败原因是什么都换一张，避免用户反复提交同一个码
-          refreshCaptcha()
-        }
-      })
+    let res
+    try {
+      res = await request.post('/login', data.form)
+    } catch (e) {
+      // 网络错误 / 4xx / 5xx 已由 request.js 的拦截器弹过提示，这里只需终止
+      return
+    }
+
+    if(res.code !== "200"){
+      ElMessage.error(res.msg)
+      // 验证码是一次性的，不管失败原因是什么都换一张，避免用户反复提交同一个码
+      refreshCaptcha()
+      return
+    }
+
+    // 结构兜底：拿不到 token/user 就别提示"登录成功"，
+    // 否则用户看到成功提示却因为 Token 无效被守卫弹回登录页，看起来像"没跳转"
+    const token = res.data && res.data.token
+    const user = res.data && res.data.user
+    if(!token || !user){
+      ElMessage.error('登录响应异常，请稍后重试')
+      refreshCaptcha()
+      return
+    }
+
+    localStorage.setItem('xm-pro-token', token)
+    localStorage.setItem('xm-pro-user', JSON.stringify(user))
+    ElMessage.success('登录成功')
+
+    // 只接受站内 /manage 路径：redirect 参数由守卫或 401 拦截器写入，
+    // 万一它指向 /Login 或外部地址，直接 push 会原地打转
+    const raw = route.query.redirect
+    let target = (typeof raw === 'string' && raw.startsWith('/manage')) ? raw : '/manage/home'
+
+    // redirect 指向当前角色无权访问的页面时先回首页，
+    // 否则会被路由守卫拦下来弹"仅管理员可用"，表现成闪一下没跳
+    const needRole = router.resolve(target).meta && router.resolve(target).meta.role
+    if(needRole && needRole !== user.role){
+      target = '/manage/home'
+    }
+
+    // 用 replace 而不是 push：登录页不该留在历史记录里，否则按返回键又回到登录页
+    try{
+      await router.replace(target)
+    }catch (e){
+      // 重复导航等异常：兜底再跳一次首页，保证一定离开登录页
+      await router.replace('/manage/home')
     }
   })
 }

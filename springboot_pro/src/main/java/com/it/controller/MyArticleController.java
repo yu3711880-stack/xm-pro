@@ -1,6 +1,7 @@
 package com.it.controller;
 
 import com.github.pagehelper.PageInfo;
+import cn.hutool.core.util.StrUtil;
 import com.it.common.Result;
 import com.it.entity.Article;
 import com.it.exception.CustomException;
@@ -45,20 +46,20 @@ public class MyArticleController {
         return Result.success(article);
     }
 
-    /** 提交新文章：进入待审核 */
+    /** 提交新文章：进入待审核；若检测到联系方式/外链，data 里带回风险提示（不影响提交成功） */
     @PostMapping("/add")
     public Result add(@RequestBody Article article,
                       @RequestAttribute("authId") Integer authId,
                       @RequestAttribute(value = "authName", required = false) String authName) {
-        articleService.submit(article, authId, authName);
-        return Result.success();
+        String riskTip = articleService.submit(article, authId, authName);
+        return StrUtil.isBlank(riskTip) ? Result.success() : Result.success(riskTip);
     }
 
-    /** 修改自己的文章：改完重新进入待审核 */
+    /** 修改自己的文章：改完重新进入待审核；同样返回风险提示 */
     @PutMapping("/update")
     public Result update(@RequestBody Article article, @RequestAttribute("authId") Integer authId) {
-        articleService.updateMine(article, authId);
-        return Result.success();
+        String riskTip = articleService.updateMine(article, authId);
+        return StrUtil.isBlank(riskTip) ? Result.success() : Result.success(riskTip);
     }
 
     /** 删除自己的文章：只有待审核 / 已驳回能删 */

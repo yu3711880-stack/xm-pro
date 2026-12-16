@@ -72,9 +72,10 @@
 
   <!-- 编辑 / 投稿弹窗 -->
   <el-dialog :title="data.form.id ? '修改文章' : '写文章投稿'" v-model="data.formVisible" width="50%" destroy-on-close>
-    <el-form ref="formRef" :model="data.form" label-width="80px" style="padding-right:50px;padding-top: 20px">
+    <el-form ref="formRef" :model="data.form" :rules="rules" label-width="80px" style="padding-right:50px;padding-top: 20px">
       <el-form-item label="标题" prop="title">
-        <el-input v-model="data.form.title" autocomplete="off" placeholder="请输入标题"/>
+        <el-input v-model="data.form.title" autocomplete="off" placeholder="请输入标题"
+                  maxlength="100" show-word-limit/>
       </el-form-item>
       <el-form-item label="封面" prop="img">
         <el-upload
@@ -87,7 +88,8 @@
         </el-upload>
       </el-form-item>
       <el-form-item label="简介" prop="description">
-        <el-input type="textarea" :rows="3" v-model="data.form.description" autocomplete="off" placeholder="请输入简介"/>
+        <el-input type="textarea" :rows="3" v-model="data.form.description" autocomplete="off"
+                  placeholder="请输入简介（最多 200 字）" maxlength="200" show-word-limit/>
       </el-form-item>
       <el-form-item label="内容" prop="content">
         <div style="border:1px solid #ccc;width:100%">
@@ -105,7 +107,9 @@
     <template #footer>
       <div class="dialog-footer">
         <el-button @click="data.formVisible = false">取消</el-button>
-        <el-button type="primary" @click="save">{{ data.form.id ? '保存并重新提交' : '提交审核' }}</el-button>
+        <el-button type="primary" :loading="submitting" @click="save">
+          {{ data.form.id ? '保存并重新提交' : '提交审核' }}
+        </el-button>
       </div>
     </template>
   </el-dialog>
@@ -135,6 +139,55 @@ const router = useRouter()
 
 // el-upload / wangEditor 自己发的 XHR 不走 axios 拦截器，需要手动带上 Token
 const uploadHeaders = {Authorization: 'Bearer ' + (localStorage.getItem('xm-pro-token') || '')}
+
+const formRef = ref()
+const submitting = ref(false)
+
+// 与后端 ArticleService.validateAndClean 保持同一套规则：前端先提示，后端仍然会再校验一遍
+const plainText = (html) => (html || '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, '')
+
+const rules = {
+  title: [{
+    validator: (rule, value, callback) => {
+      const v = (value || '').trim()
+      if (!v) return callback(new Error('请填写标题'))
+      if (v.length < 2) return callback(new Error('标题至少 2 个字'))
+      if (v.length > 100) return callback(new Error('标题不能超过 100 个字'))
+      callback()
+    },
+    trigger: 'blur'
+  }],
+  img: [{
+    validator: (rule, value, callback) => {
+      if (value && !/^https?:\/\//.test(value)) {
+        return callback(new Error('封面地址格式不正确，请重新上传'))
+      }
+      callback()
+    },
+    trigger: 'change'
+  }],
+  description: [{
+    validator: (rule, value, callback) => {
+      const v = (value || '').trim()
+      if (!v) return callback(new Error('请填写简介'))
+      if (v.length > 200) return callback(new Error('简介不能超过 200 个字'))
+      callback()
+    },
+    trigger: 'blur'
+  }],
+  content: [{
+    validator: (rule, value, callback) => {
+      if (!value) return callback(new Error('请填写内容'))
+      if (value.length > 50000) return callback(new Error('正文内容过长，请精简后再提交'))
+      if (plainText(value).length < 20) return callback(new Error('正文至少需要 20 个字'))
+      callback()
+    },
+    trigger: 'change'
+  }]
+}
 
 const data = reactive({
   title: null,
@@ -226,39 +279,50 @@ const handleUpdate = (row) => {
 }
 
 const save = () => {
-  if (!data.form.title) {
-    ElMessage.warning('请填写标题')
-    return
-  }
-  if (!data.form.content) {
-    ElMessage.warning('请填写内容')
-    return
-  }
-  data.form.id ? update() : add()
+  if (submitting.value || !formRef.value) return
+  formRef.value.validate((valid) => {
+    if (!valid) return
+    data.form.id ? update() : add()
+  })
 }
 
 const add = () => {
+  submitting.value = true
   request.post('/myArticle/add', data.form).then(res => {
     if (res.code == '200') {
       data.formVisible = false
-      ElMessage.success('已提交，等待管理员审核')
+      if (res.data) {
+        // 检测到联系方式/外链：投稿已成功，但提醒作者确认
+        ElMessage.warning({message: '已提交，等待管理员审核。' + res.data, duration: 6000, showClose: true})
+      } else {
+        ElMessage.success('已提交，等待管理员审核')
+      }
       data.pageNum = 1
       load()
     } else {
       ElMessage.error(res.msg)
     }
+  }).finally(() => {
+    submitting.value = false
   })
 }
 
 const update = () => {
+  submitting.value = true
   request.put('/myArticle/update', data.form).then(res => {
     if (res.code == '200') {
       data.formVisible = false
-      ElMessage.success('已重新提交，等待管理员审核')
+      if (res.data) {
+        ElMessage.warning({message: '已重新提交，等待管理员审核。' + res.data, duration: 6000, showClose: true})
+      } else {
+        ElMessage.success('已重新提交，等待管理员审核')
+      }
       load()
     } else {
       ElMessage.error(res.msg)
     }
+  }).finally(() => {
+    submitting.value = false
   })
 }
 

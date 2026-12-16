@@ -4,8 +4,8 @@
     <div style="height: 60px;background-color: #1fb698;display: flex;align-items: center">
       <div style="width: 200px;flex-shrink: 0;display:flex; align-items:center;padding-left: 20px">
         <img style="width:40px " src="@/assets/ROBOT_TXT.png">
-        <span style="font-size: 24px;color: white">
-          后台管理系统
+        <span style="font-size: 20px;color: white; white-space: nowrap;">
+          员工内部文章管理系统
         </span>
 
       </div>

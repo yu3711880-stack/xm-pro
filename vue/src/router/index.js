@@ -145,9 +145,11 @@ const clearLoginState = () => {
  * 解析不出来一律当作无效 Token。
  */
 const isTokenExpired = (token) => {
+  // 结构必须是 header.payload.signature 三段。像 "undefined" 这种脏数据直接判无效，
+  // 免得带着它去请求后端再被 401 弹回来
+  if (!token || token.split('.').length !== 3) return true
   try {
     const payload = token.split('.')[1]
-    if (!payload) return true
     // JWT 用的是 base64url，先换回标准 base64
     const base64 = payload.replace(/-/g, '+').replace(/_/g, '/')
     // 载荷里有中文（如 name），atob 出来是 latin1，要用百分号解码还原 UTF-8
@@ -159,7 +161,10 @@ const isTokenExpired = (token) => {
     // exp 单位是秒；留 10 秒余量，避免刚跳进去就过期
     return Date.now() >= (exp - 10) * 1000
   } catch (e) {
-    return true
+    // 解码异常（base64 不完整、载荷被截断、编码不规范）不等于"已过期"。
+    // 这里返回 true 会把刚登录成功的用户立刻踢回登录页，所以改为放行，
+    // 真正的失效由后端 401 + request.js 的 toLogin() 统一兜底
+    return false
   }
 }
 

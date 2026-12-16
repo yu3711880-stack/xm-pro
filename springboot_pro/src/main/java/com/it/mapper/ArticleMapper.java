@@ -58,4 +58,10 @@ public interface ArticleMapper {
 
     /** 热榜回表：只取已发布的，批量的，避免逐条查库 */
     List<Article> selectApprovedByIds(@Param("ids") List<Integer> ids);
+
+    /** 查某员工最近一段时间提交的文章（重复投稿检测用，只查重复判定需要的字段） */
+    @Select("select id, title, content, create_time from `article` " +
+            "where author_id = #{authorId} and create_time >= #{since} order by id desc")
+    List<Article> selectRecentByAuthor(@Param("authorId") Integer authorId,
+                                       @Param("since") LocalDateTime since);
 }

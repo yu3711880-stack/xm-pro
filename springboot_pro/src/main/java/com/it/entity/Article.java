@@ -39,6 +39,9 @@ public class Article {
     /** 驳回原因 */
     private String reason;
 
+    /** 内容风险提示（投稿时检测到的联系方式/外链等），给管理员审核时重点看 */
+    private String riskTip;
+
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime reviewTime;
 }

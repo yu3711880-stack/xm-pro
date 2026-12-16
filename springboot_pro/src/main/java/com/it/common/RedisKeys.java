@@ -29,6 +29,12 @@ public class RedisKeys {
     /** 本周热榜（ZSet，成员是文章 id）：article:rank:week:{2026-W49} */
     public static final String ARTICLE_RANK_WEEK = "article:rank:week:";
 
+    /** 投稿间隔锁：article:submit:lock:{authorId}，TTL 到点自动释放，防连点 */
+    public static final String ARTICLE_SUBMIT_LOCK = "article:submit:lock:";
+
+    /** 员工每日投稿计数：article:submit:day:{authorId}:{yyyy-MM-dd} */
+    public static final String ARTICLE_SUBMIT_DAY = "article:submit:day:";
+
     private RedisKeys() {
     }
 }

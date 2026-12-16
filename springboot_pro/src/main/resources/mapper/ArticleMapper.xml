@@ -18,8 +18,8 @@
     </select>
 
     <insert id="insert" parameterType="com.it.entity.Article">
-        insert into `article`(title, img, description, content, time, create_time, author_id, author_name, status, reason, review_time)
-        values(#{title}, #{img}, #{description}, #{content}, #{time}, #{createTime}, #{authorId}, #{authorName}, #{status}, #{reason}, #{reviewTime})
+        insert into `article`(title, img, description, content, time, create_time, author_id, author_name, status, reason, risk_tip, review_time)
+        values(#{title}, #{img}, #{description}, #{content}, #{time}, #{createTime}, #{authorId}, #{authorName}, #{status}, #{reason}, #{riskTip}, #{reviewTime})
     </insert>
 
     <!-- 员工改稿：重新回到待审核；status in (0,2) 保证已通过的文章改不了 -->
@@ -31,6 +31,7 @@
             content=#{content},
             status=0,
             reason=null,
+            risk_tip=#{riskTip},
             review_time=null,
             time=null
         where id=#{id} and author_id=#{authorId} and status in (0, 2)

@@ -56,11 +56,19 @@ login:
   #验证码有效期（分钟）
   captcha-expire: 5
 
-#文章阅读量配置
+#文章配置
 article:
   #同一账号对同一篇文章的阅读去重窗口（分钟）
   #10 = 同一个人 10 分钟内反复刷新同一篇只算 1 次；想本地连续测试数字变化，改成 0
   pv-dedup-minutes: 10
+  #同一员工两次投稿的最小间隔（秒）
+  submit-interval-seconds: 60
+  #同一员工每天最多投稿篇数
+  submit-daily-limit: 5
+  #重复投稿检测窗口（分钟）：窗口内标题和正文都高度相似则拒绝
+  duplicate-window-minutes: 5
+  #重复判定阈值（0~1）：标题、正文各自按字符二元组 Dice 系数计算，都不低于该值才判重
+  duplicate-threshold: 0.85
 
 #跨域配置
 cors:
